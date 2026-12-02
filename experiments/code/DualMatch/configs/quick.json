@@ -1,0 +1,44 @@
+{
+  "budget_seconds": 300,
+  "patch_counts": [
+    16,
+    32
+  ],
+  "subset_seeds": [
+    11,
+    29,
+    47
+  ],
+  "targets": [
+    "e1",
+    "t1"
+  ],
+  "max_test_sequences": 3,
+  "development_fraction": 0.2,
+  "split_seed": 2026,
+  "synthetic_sequences": 4,
+  "synthetic_patch_pool": 160,
+  "synthetic_seed": 101,
+  "block_size": 8,
+  "profile_repeats": 5,
+  "fixed_edge_batch": 8,
+  "fixed_row_batch": 4,
+  "max_row_batch": 32,
+  "min_row_visits": 2,
+  "cost_gate_multiplier": 1.25,
+  "archive_cases": 1,
+  "methods": [
+    "full_dense",
+    "lazy_edges",
+    "fixed_rows",
+    "fixed_batch",
+    "dualmatch",
+    "no_gate",
+    "no_row_sharing",
+    "dualmatch_v2",
+    "full_dense_fast"
+  ],
+  "timing_repeats": 1,
+  "adaptive_block_size": 16,
+  "witness_rounds": 1
+}

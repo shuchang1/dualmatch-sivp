@@ -1,0 +1,30 @@
+{
+  "sampling_version": "dualmatch-certificate-supplement-v1",
+  "sizes": [32, 64, 128, 256],
+  "photo_scenes": ["trevi", "notredame", "halfdome"],
+  "photo_cases_per_scene_size": 16,
+  "development_sequences": ["v_fest", "v_bird", "i_nescafe", "v_wall", "i_leuven", "v_london"],
+  "development_seeds": [617, 619],
+  "hpatches_sequences_per_type": 12,
+  "hpatches_targets": ["e1", "h1", "t3"],
+  "hpatches_seeds": [631, 641],
+  "reference_block_pixels": 64,
+  "development_blocks": [64, 128, 256, 512],
+  "primary_block_pixels": 256,
+  "development_repeats": 4,
+  "confirmation_repeats": 8,
+  "confirmation_cpus": [3, 14],
+  "slack_ratio_strata": [
+    "tight",
+    "(0,1/16]",
+    "(1/16,1/4]",
+    "(1/4,1/2]",
+    "(1/2,3/4]",
+    "(3/4,1)",
+    "[1,inf)"
+  ],
+  "mean_improvement_min_pct": 10,
+  "mean_improvement_min_ms": 0.3,
+  "p95_ratio_max": 1.05,
+  "bootstrap_replicates": 10000
+}

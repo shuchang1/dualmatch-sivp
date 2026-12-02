@@ -1,0 +1,38 @@
+{
+  "manuscript_commit": "7f5f4ba8c3e7113ee2fca312d48b0d12bb6e783f",
+  "server_cpus": [
+    3,
+    14
+  ],
+  "sensitivity_cpu": 3,
+  "patch_width": 64,
+  "methods": [
+    "optimized_full_sse",
+    "dualmatch_256"
+  ],
+  "blocks": [
+    128,
+    256,
+    512,
+    1024
+  ],
+  "seed": 20261120,
+  "paired_repeats": 8,
+  "pilot_repeats": 4,
+  "block_repeats": 8,
+  "warmups_per_method": 1,
+  "compiler": "g++",
+  "flags": [
+    "-std=c++17",
+    "-O3",
+    "-mavx2",
+    "-shared",
+    "-fPIC"
+  ],
+  "scalar_flags": [
+    "-fno-tree-vectorize"
+  ],
+  "load_window_s": 2,
+  "max_observed_background_fraction": 0.05,
+  "bootstrap_replicates": 10000
+}
