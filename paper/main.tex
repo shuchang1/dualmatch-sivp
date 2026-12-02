@@ -1,0 +1,737 @@
+\documentclass[pdflatex,iicol,sn-mathphys-num]{sn-jnl}
+
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+
+\newtheorem{proposition}{Proposition}
+\input{evidence_values}
+\input{confirmation_values}
+
+\hypersetup{
+  bookmarksdepth=2,
+  pdftitle={Dual-Certificate Verification for Integer SSE Image-Patch Assignment},
+  pdfauthor={Chang Shu, Yuchen Wang, Yice Sun},
+  pdfsubject={Original Paper},
+  pdfkeywords={linear assignment, image patch matching, optimality certificate,
+    early stopping, sum of squared differences}
+}
+
+\begin{document}
+
+\title[Dual-certificate verification of image-patch assignments]{Dual-Certificate Verification for Integer SSE Image-Patch Assignment}
+
+\author[1]{\fnm{Chang} \sur{Shu}$^{\dagger}$}\email{shuchang1@qdu.edu.cn}
+\author[2]{\fnm{Yuchen} \sur{Wang}$^{\dagger}$}\email{1635455415@qq.com}
+\author[3]{\fnm{Yice} \sur{Sun}$^{\dagger}$}\email{08241673@cumt.edu.cn}
+\affil[1]{\orgname{Qingdao University},
+  \orgaddress{\city{Qingdao}, \country{China}}}
+\affil[2]{\orgname{Qingdao Agricultural University},
+  \orgaddress{\city{Qingdao}, \country{China}}}
+\affil[3]{\orgname{China University of Mining and Technology},
+  \orgaddress{\city{Xuzhou}, \country{China}}}
+\affil[$^{\dagger}$]{These authors contributed equally to this work}
+
+\abstract{An optimality check on a supplied cost matrix leaves open
+whether its entries agree with the image patches. DualMatch verifies a
+proposed one-to-one assignment directly from two banks of
+\(64\times64\) grayscale patches and integer dual potentials. It
+computes each assigned sum of squared differences (SSE) exactly and
+checks unassigned edges against dual thresholds using nonnegativity,
+tile-sum bounds or exact SSE prefixes. In \DMAuditTotal{} archived cases,
+including \DMAuditSynthetic{} synthetic cases, exact costs and optimal
+objectives agreed with a separate integer reference. At 64--256 patches
+per bank, fixed-prefix checking reduced mean latency including
+certificate production by \DMTotalSavings\% against optimized full SSE.
+On 189 cases from 21 held-out Middlebury stereo scenes, the grouped
+verifier took 0.648 ms on average with a supplied witness, versus
+1.264 ms for the prespecified fixed 256-pair control. Including
+certificate production, mean time fell from \DMConfirmBaseline{} to
+\DMConfirmCandidate{} ms (paired difference \(\DMConfirmDelta\) ms,
+descriptive 95\% scene-family interval \(\DMConfirmInterval\) ms).
+Adding patch extraction from decoded images and return of assigned
+coordinates changed the mean from 24.387 to 23.768 ms. In a balanced
+all-tied fixture, tile-sum cancellation forced full evaluation and
+screening added overhead. A disparity diagnostic quantified the
+geometric limitations of the fixed photometric objective.}
+
+\keywords{linear assignment, image patch matching, optimality certificate, early stopping, sum of squared differences}
+
+\maketitle
+\raggedbottom
+
+\section{Introduction}\label{sec:introduction}
+
+A pipeline that assigns patches one to one can pass its matching
+to a downstream stage together with a witness of optimality.
+Independent verification lets the consumer check that the proposed
+matching minimizes the stated photometric objective on the pixels
+it receives. Classical assignment duality supplies an economical
+test through per-edge inequalities and equalities
+\cite{kuhn1955hungarian,mcconnell2011certifying}. A matrix-based
+certificate applies to the supplied entries. An audit from patch
+bytes must establish the relevant costs from the pixels. Computing
+a full sum of squared differences (SSE) per pair can dominate it.
+
+The dual inequalities tell us which costs can be bounded. Every
+assigned edge must meet an exact equality. Each unassigned edge
+only needs a lower bound that reaches its threshold. DualMatch
+uses the patch bytes to obtain such bounds, first from disjoint
+tile sums and then from a running exact SSE at fixed checkpoints.
+The checker proceeds to the full sum whenever the two bounds fail
+to establish the inequality early. We give the acceptance proof
+and specify the integer arithmetic and work of the checker.
+
+We evaluate the cost of this design on 189 cases from 21 held-out
+Middlebury stereo scenes. A prespecified fixed 256-pair control
+anchors three comparisons from a supplied witness, from resident
+patches with dense certificate production, and from decoded images
+through patch extraction and return of assigned coordinates. A
+second 256-pair control shares the grouped verifier's exact kernel
+and measures the net contribution of tile screening. Archived
+patch-bank replays and tied fixtures show where shortcuts save
+work and where full evaluation is still required.
+
+\section{Related work}\label{sec:related}
+
+The \texttt{couplr} verifier provides exact and numerical
+assignment certificates for supplied numeric or lazy costs
+\cite{collingCouplrVerify}. Shielding neighborhoods in optimal
+transport exploit relationships among costs to infer dual
+feasibility from a sparse set of pairs \cite{schmitzer2016sparse}.
+DualMatch specializes verification to SSE on byte patches. It
+visits every edge of the complete square assignment and exploits
+structure within each pair, so the patch order across banks can
+be arbitrary.
+
+Partial distortion elimination uses accumulated distortion to
+rule out candidates during motion search \cite{montrucchio2005pde}.
+Multilevel block bounds and transitive correlation bounds serve
+the same purpose in block and template search
+\cite{gao2000multilevel,mahmood2010transitivity}. DualMatch uses
+this principle to check a fixed assignment. The supplied potentials
+determine each threshold before the edge is visited, and reaching
+it verifies a dual inequality. A fixed checkpoint schedule trades
+additional pixel comparisons for fewer vector reductions.
+
+Local feature work addresses illumination robustness
+\cite{bian2024illumination} and learns which points to match
+across images, as in SuperGlue and LightGlue
+\cite{sarlin2020superglue,lindenberger2023lightglue}. Those methods
+estimate correspondences from feature representations. Our
+evaluation holds the candidate banks, pixel objective and
+witness fixed and compares how the same decision is verified.
+
+\section{Checker and certificate}\label{sec:method}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.94\textwidth]{figures/Fig1.pdf}
+\caption{The checker receives the patch bytes and the witness
+\((\pi,u,v)\) (black dashes). Gold blocks mark pixel pairs read,
+gray blocks mark pairs skipped and the green mark shows a
+prefix reaching the threshold. Red dashes show rejection on
+invalid input. Tile screening precedes the illustrated positive
+prefix path (Sect.~\ref{sec:group})}
+\label{fig:dualmatch-verification}
+\end{figure*}
+
+\subsection{Problem and acceptance condition}\label{sec:contract}
+
+The inputs in Fig.~\ref{fig:dualmatch-verification} are two banks
+\(X,Y\in\{0,\ldots,255\}^{n\times m}\) with \(n\ge1\) and \(m=4096\).
+Each row holds a \(64\times64\) byte patch in row-major pixel
+order. A permutation \(\pi\) assigns left patch \(i\) to right patch
+\(\pi(i)\). The edge cost and assignment objective are
+\begin{align}
+C_{ij}&=\sum_{k=1}^{m}(X_{ik}-Y_{jk})^2, \label{eq:sse}\\
+F(\pi)&=\sum_{i=1}^{n}C_{i,\pi(i)}. \label{eq:assignment}
+\end{align}
+The producer may form the \(n\times n\) matrix \(C\) to obtain
+\((\pi,u,v)\). The checker receives \(X,Y\) and that witness.
+The integer vectors \(u,v\in\mathbb Z^n\) give row and column
+potentials with thresholds \(\tau_{ij}=u_i+v_j\). A valid witness satisfies
+\begin{align}
+\tau_{ij}&\le C_{ij} &&\text{for all }i,j, \label{eq:feasibility}\\
+\tau_{i,\pi(i)}&=C_{i,\pi(i)} &&\text{for all }i. \label{eq:equality}
+\end{align}
+
+The wrapper validates schema, shapes, byte type, permutation and
+integer potentials before the checker visits edges in row-major
+order. On an assigned edge, the full SSE is required for equality,
+including when \(\tau_{ij}=0\). On an unassigned edge with
+\(\tau_{ij}\le0\), nonnegativity suffices. For \(\tau_{ij}>0\), the
+grouped variant tests the tile-sum bound in Sect.~\ref{sec:group}.
+If the bound is unavailable or too small, it accumulates the exact
+prefix \(S_{ij}(k)=\sum_{t=1}^{k}(X_{it}-Y_{jt})^2\). At block
+interval \(B\) dividing \(m\), it tests \(k=B,2B,\ldots,m\) and
+stops at the first \(S_{ij}(k)\ge\tau_{ij}\). If the prefix never
+reaches the threshold before \(m\), the full sum decides the edge.
+A failed assigned equality or an unassigned inequality violated
+at \(m\) rejects the witness. Acceptance returns the exact
+assignment objective.
+
+\begin{proposition}\label{prop:exact}
+For structurally valid inputs and exact arithmetic, the checker in
+the non-strict mode accepts if and only if
+Eqs.~\eqref{eq:feasibility} and \eqref{eq:equality} hold. On
+acceptance, \(F(\pi)\) is minimum and equals
+\(\sum_i u_i+\sum_j v_j\).
+\end{proposition}
+\begin{proof}
+Each squared difference is nonnegative, so
+\(0\le S_{ij}(k)\le S_{ij}(m)=C_{ij}\). An unassigned-edge check
+succeeds early only when nonnegativity, the lower bound in
+Eq.~\eqref{eq:tile}, or an exact prefix proves its inequality.
+Any remaining check decides the inequality with \(S_{ij}(m)\).
+The assigned-edge branch tests Eq.~\eqref{eq:equality} exactly.
+For any permutation \(\sigma\), summing
+Eq.~\eqref{eq:feasibility} on its edges gives
+\(F(\sigma)\ge\sum_i u_i+\sum_j v_j\) because every column
+occurs once. Equation~\eqref{eq:equality} attains that lower
+bound for \(\pi\).
+\end{proof}
+
+The measured non-strict mode accepts equality, including an
+unassigned threshold reached exactly at a checkpoint and tight
+edges in tied assignments. An optional strict diagnostic adds
+one to every unassigned threshold. Positive integer slack on
+every unassigned edge suffices for uniqueness. A particular dual
+can still have tight unassigned edges for a unique optimum.
+Online Resource 8 gives an example and describes rejection cases.
+
+\subsection{Grouped lower bound}\label{sec:group}
+
+For each patch \(x\), the grouped verifier stores 64 sums
+\(s_T(x)=\sum_{k\in T}x_k\), one for each disjoint \(8\times8\)
+tile \(T\). Write
+\(S=\sum_T[s_T(x)-s_T(y)]^2\) for a pair. Cauchy--Schwarz gives
+\([s_T(x)-s_T(y)]^2\le64\sum_{k\in T}(x_k-y_k)^2\).
+Summing over the tiles and using integer costs yields
+\begin{equation}
+L(x,y)=\left\lceil S/64 \right\rceil
+\le \sum_k (x_k-y_k)^2.
+\label{eq:tile}
+\end{equation}
+The calculation uses integer division \((S+63)\mathbin{\mathrm{div}}64\).
+If \(L\ge\tau_{ij}>0\), the checker certifies the inequality from
+the sums alone. Other positive unassigned thresholds go to the
+four-stream prefix kernel with \(B=256\). Constant residuals
+within each tile make the bound exact. Opposing residuals can
+cancel and give \(L=0\) even at positive SSE. The verifier
+rebuilds both \(n\times64\) arrays of 16-bit sums on every measured
+call, for \(256n\) bytes in all. Online Resource 8 gives the
+arithmetic and fallback details.
+
+\subsection{Dense certificate production}\label{sec:producer}
+
+The archived producer forms \(C\) from squared norms and dot
+products in binary64. With these byte values and patch length,
+each integer product, partial sum and doubled dot product is exact.
+The modified Jonker--Volgenant solver in SciPy supplies \(\pi\)
+\cite{jonker1987shortest,crouse2016rectangular,scipy113lsap}.
+
+For an arc from column \(\pi(i)\) to \(j\), set its weight to
+\(C_{ij}-C_{i,\pi(i)}\). A negative cycle would give an improving
+reassignment on its rows. An optimal permutation thus admits
+integer shortest-path distances from a zero-weight super-source.
+The producer obtains \(v\) by Bellman--Ford relaxation from all zeros
+\cite{bellman1958routing}. It sets \(u_i=C_{i,\pi(i)}-v_{\pi(i)}\).
+The relaxation inequalities imply Eq.~\eqref{eq:feasibility} and
+construction gives Eq.~\eqref{eq:equality}. The held-out stereo
+experiment uses direct integer SSE with Advanced Vector Extensions
+2 (AVX2) to form \(C\) and an integer shortest augmenting path
+solver to obtain \(\pi,u,v\) together. The same producer supplies the
+witness to every compared checker in that experiment. The
+certificate guarantee follows from Proposition~\ref{prop:exact}
+for any producer that supplies a witness the checker accepts.
+
+\subsection{Arithmetic, baseline and work}\label{sec:checker}
+
+The AVX2 kernels widen unsigned bytes before subtraction.
+The signed 16-bit difference is in
+\([-255,255]\). A vector multiply-add squares and sums two differences
+per 32-bit lane. The largest combined lane in the full evaluator is
+\(512\cdot255^2=33{,}292{,}800\). Whole patch and prefix sums are at most
+\(M=4096\cdot255^2=266{,}342{,}400\), below the signed 32-bit limit.
+The same bound covers the block kernel's scalar running sum. The
+wrapper bounds the magnitude of each potential by \(nM\) and keeps
+\(2nM\) within signed 64-bit range before conversion. The grouped
+implementation also checks the worst-case native read-counter
+bound \(4096n^2\le 2^{63}-1\), which holds at all benchmark sizes.
+The wrapper sums the objective using Python integers.
+
+Optimized Full SSE combines four vector accumulators and reduces once
+after all 4096 pairs of an evaluated edge. The archived fixed-256
+kernel reduces after each block, including on assigned edges.
+The grouped and matched four-stream controls use the full evaluator
+on assigned edges. The optimized comparisons share validation,
+resident inputs, edge traversal and the skip for nonpositive
+unassigned thresholds. The older same-block control reads every
+edge and retains block reductions. The optimized full control thus
+includes the benefit of one reduction per evaluated edge.
+
+On acceptance, write \(r_{ij}\) for pairs read on an unassigned edge.
+The logical pixel-pair count is
+\begin{equation}
+R=nm+\sum_i\sum_{j\ne\pi(i)} r_{ij},
+\qquad 0\le r_{ij}\le m .
+\label{eq:reads}
+\end{equation}
+If an unassigned edge reaches a positive threshold first at
+\(k^\star\) and takes the prefix path, it reads
+\(B\lceil k^\star/B\rceil\) pairs. A successful tile bound gives
+\(r_{ij}=0\), as does a nonpositive threshold. Full SSE reads
+\(m\) pairs on each positive-threshold edge. The archived
+fixed-prefix kernel performs \(R/B\) block reductions on
+acceptance. The prefix checker makes \(n^2\) edge visits with
+\(O(n^2+R)\) work. The grouped checker adds a pass over the
+two banks, taking \(O(nm)\) work, and up to 64 tile
+comparisons per positive-threshold unassigned edge. The
+worst case still requires \(n^2m\) exact pair comparisons.
+These counts measure logical operations. The witness uses
+\(24n+8\) bytes before serialization, including its schema
+field. Both patch arrays occupy \(8192n\) bytes.
+
+\section{Evaluation design}\label{sec:evaluation}
+
+\subsection{Held-out stereo workload}\label{sec:stereo-design}
+
+We selected the grouped verifier, fixed 256-pair primary control
+and shared dense producer on 108 HPatches development cases and
+froze them before accessing the confirmation images or timings.
+The confirmation set comprises all 21 Middlebury 2006 rectified
+stereo scenes at one-third resolution
+\cite{hirschmuller2007evaluation,middlebury2006}. In each view,
+we scored Harris corners \cite{harris1988combined} in three
+48-row bands centered at heights \(1/4\), \(1/2\) and \(3/4\)
+of the image. We kept the best location per \(8\times8\) cell
+and selected the 160 highest-scoring eligible centers per band.
+Separate permutations of the two views, with one fixed seed per
+band, defined banks of 32, 64 or 128 grayscale \(64\times64\)
+patches. Each bank pair produced one assignment over the
+supplied centers. The consumer mapped the assigned indices back
+to image coordinates. The 189 cases span 11 scene families.
+
+Disparity maps were available only to a diagnostic after
+assignment. A left center was scorable when left and right
+disparities were known at the center and its projected position,
+respectively, and agreed within one pixel. We report whether any
+candidate and whether the assigned candidate lay within three
+Euclidean pixels of that projection. Online Resource 8 gives
+the candidate selection and scoring details.
+
+\subsection{Controls, timing and uncertainty}\label{sec:stereo-timing}
+
+The primary control is the archived fixed 256-pair checker. Full
+AVX2 SSE, four-stream fixed 256 and 512, and staged prefixes
+apply the same verification conditions. The four-stream fixed 256
+control shares the grouped verifier's exact prefix schedule and
+lets us measure the net effect of tile preparation and screening.
+Within a case, all methods use the same bytes and witness. Each
+timed production call runs the same dense integer producer. The
+scalar cost and independent objective checks run outside the timers.
+
+We report three times for each case. Verification alone starts
+with resident patches and a supplied witness. The primary
+patch-to-verdict time also includes dense cost formation, assignment
+and witness production. Both scopes charge tile preparation and
+screening when used. The decoded-image workflow adds one measured
+extraction per case and cycle, shared across methods, and each
+method's coordinate return. Decoding, grayscale conversion and
+disparity scoring lie outside the timed stages.
+
+On the Intel Xeon E5-2678 v3 host, each logical CPU (3 and 14,
+on different sockets) ran one thread and eight counterbalanced
+cycles per case after warm-up. The primary build used GCC 11.4
+with \texttt{-O3 -mavx2}. A separate \texttt{-O2} sensitivity
+slice covered all scenes and sizes for the first seed on CPU 3.
+We paired case medians and averaged first across sockets, then
+within scene families, with equal weight per family. Descriptive
+95\% intervals use 10,000 paired bootstrap resamples of the 11
+families. Repeats, seeds and sockets contribute to the precision
+of the case measurements. The resampling unit is the scene
+family. Online Resources 8 and 9 give the protocol and per-case
+evidence, including the retained conditions that increase latency.
+
+\subsection{Archived patch-bank replays}\label{sec:protocol}
+
+The first HPatches experiment used 24 sequences balanced between
+illumination and viewpoint variation
+\cite{balntas2017hpatches,hpatchesRelease}. We used the top-left
+\(64\times64\) pixels of each \(65\times65\) grayscale patch.
+Six perturbations and three subset draws per sequence and size
+(\(n=32,64,128\)) produced 1,296 cases. Two timing repeats gave
+2,592 pairs in the isolated phase. The same-block comparison
+and on-demand comparisons from this phase are historical.
+
+The frozen follow-up contains \DMAuditHPatches{} cases from 24 HPatches
+sequences held out from the earlier HPatches roster and development sweep.
+It uses three perturbations and two draws per sequence and size
+(\(n=32,64,128,256\)). The \DMAuditPhoto{} Photo Tourism cases come
+from the patch archive credited to Winder, Brown, Snavely, Seitz and
+Szeliski \cite{winder2007learning,winderBrownPatches}. Each of Trevi,
+Notre Dame and Half Dome contributes 16 cases per size. Each case
+contains two observations per 3D point, from distinct images, and
+point sets are disjoint across cases within each scene. Source
+images can recur. The two patch orders are independently shuffled.
+The optimized-kernel replay (P0) used these frozen inputs and
+certificates plus \DMAuditSynthetic{} synthetic cases. The
+development rule retained the 256-pair checkpoint. The
+checkpoint comparison (P1) reused 40 real P0 cases for an
+exploratory work and timing analysis.
+
+\paragraph{Timing and statistical units.}
+
+P0 ran one thread, separately pinned to logical CPUs 3 and 14 on
+different sockets of an Intel Xeon E5-2678 v3 host. Both kernels
+were built with GCC 11.4 and \texttt{-O3 -mavx2}. After one warm-up
+per method and scope, eight paired repetitions per case and CPU
+alternated order from a seeded starting method. The optimized
+comparisons use every archived pair. Real cases and synthetic
+diagnostics are summarized separately.
+
+Verification-only timing begins with resident bytes and a supplied
+certificate and includes wrapper validation. Production-inclusive
+timing begins with the same resident patch bytes. Each method calls
+the same producer independently, including dense cost formation,
+assignment and dual reconstruction, then verifies the produced
+witness. Matrix costs stay within the producer. Certificate identity
+and verdict checks for the benchmark are performed after each timing.
+Neither scope includes input loading, patch extraction or decoding.
+
+We take a median over repeats for each method and case, then a
+mean across cases within each group. The percentage reduction
+divides the mean paired saving by the Full SSE group mean.
+We report 95th percentiles (P95) over case medians and over
+individual calls. Production shares average case medians of the
+per-call producer fraction. Online Resource 4 gives paired
+descriptive 95\% bootstrap intervals from 10,000 resamples. HPatches
+uses sequence means with resampling within illumination and
+viewpoint strata. Photo Tourism resamples point-disjoint cases
+within each fixed scene. Neither repetitions nor sockets supply
+independent scene replicates.
+
+\paragraph{AI assistance.}
+OpenAI Codex assisted in drafting checker and evaluation code,
+running evaluations, checking and summarizing recorded results,
+and preparing the manuscript and supplement. It also assisted
+with restructuring, English revision and LaTeX preparation
+during final editing.
+
+\section{Results}\label{sec:results}
+
+\subsection{Independent stereo workload}\label{sec:stereo-results}
+
+All 189 cases from 21 Middlebury scenes completed on both
+sockets. The exact cost matrices and optimal objectives agreed
+with the separate integer reference. Table~\ref{tab:stereo}
+ties each timing gain to its measurement scope. The grouped
+checker reduced mean latency from a supplied witness, and the
+gain persisted after charging dense production and patch
+extraction. The four-stream fixed 256 control was the fastest
+independent comparator. The grouped checker remained faster
+on average after paying to build and test its tile summaries.
+
+\begin{table}[tb]
+\caption{Three timing scopes on the Middlebury workload
+(Sect.~\ref{sec:stereo-timing}). Means of case medians weight
+the 11 scene families equally after averaging the two sockets.
+Times and differences are in milliseconds. Negative \(\Delta\)
+favors the grouped verifier. The descriptive 95\% intervals
+resample scene families. Archived 256 is the prespecified
+fixed 256-pair control}
+\label{tab:stereo}
+\centering
+\small
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}rrl@{}}
+\toprule
+Control & Mean & \(\Delta\) & 95\% interval\\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Patch to verdict (grouped \DMConfirmCandidate{} ms)}}\\
+\DMConfirmRows
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\textit{Verification only (grouped 0.648 ms)}}\\
+Archived 256 & 1.264 & \(\DMConfirmVerifyDelta\) & \([-0.673,-0.558]\) \\
+\addlinespace[2pt]
+\multicolumn{4}{@{}l}{\textit{Decoded image to coordinates (grouped 23.768 ms)}}\\
+Archived 256 & 24.387 & \(\DMConfirmWorkflowDelta\) & \([-0.674,-0.565]\) \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Including production, all 11 family means fell against archived
+256. Three individual case--socket medians increased, all in
+Cloth1. One two-socket case mean increased against the matched
+four-stream 256 control. At 32 patches per bank, the change in
+mean time including production was \(\DMConfirmSmallDelta\) ms
+against archived 256. Verification alone and the decoded-image
+workflow each had two cases slower than archived 256 after
+socket averaging. Online Resource 9 includes case medians,
+synthetic fixtures and the alternate compiler slice.
+
+\subsection{Tile screening and geometric diagnostic}\label{sec:tile-results}
+
+At 32, 64 and 128 patches per bank, the tile bound discharged
+65.1\%, 70.0\% and 73.7\% of positive-threshold unassigned edges,
+respectively. Those edges required zero exact pixel-pair
+comparisons. Each grouped call still made a pass over both banks
+to build the summaries. The matched 256-pair contrast in
+Table~\ref{tab:stereo} measures whether that trade saved time.
+
+Among \DMConfirmScorable{} left centers with consistent
+disparity, \DMConfirmCovered\% had a right-bank candidate within
+three pixels of the projected location and \DMConfirmGeometry\%
+were assigned within that radius. These descriptive fractions pool
+overlapping candidates across the nested banks. Every exact
+checker used the same assignments. The diagnostic characterizes
+candidate coverage and the geometry of this SSE objective.
+
+\subsection{Agreement with the integer reference}\label{sec:correctness}
+
+Table~\ref{tab:correctness} summarizes the archived correctness
+checks. Scalar integer evaluation and the optimized full kernel
+gave identical complete cost matrices on all
+\DMAuditTotal{} cases. The integer solver confirmed their optimal
+objectives. In \DMAuditAlternate{} of \DMAuditTied{} cases with multiple
+optima the reference chose different indices with the same total
+cost. The timed dense producer reproduced the archived witness in
+every P0 call. The deliberate invalid controls include a feasible
+permutation with exact assigned equalities and one unassigned
+threshold exceeding its true cost by one.
+
+\begin{table}[tb]
+\caption{Verdicts on archived patch banks with stored witnesses
+and on separate certificate controls. Both checkers agreed with
+the integer reference}
+\label{tab:correctness}
+\centering
+\begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}rrr@{}}
+\toprule
+Input group & Cases & Accept & Reject\\
+\midrule
+HPatches & \DMAuditHPatches & \DMAuditHPatches & 0\\
+Photo Tourism & \DMAuditPhoto & \DMAuditPhoto & 0\\
+Synthetic timing cases & \DMAuditSynthetic & \DMAuditSynthetic & 0\\
+Certificate controls & 20 & \DMControlsAccepted & \DMControlsRejected\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Pixel reads and dual slack.}\label{sec:pixel-results}
+
+The threshold kernel processed \DMThresholdReadShare\% of the
+optimized full kernel's logical pixel pairs across the real size and
+socket groups at \(n=64,128,256\). This denominator counts every
+assigned edge and excludes costs skipped by both methods.
+Figure~\ref{fig:exit-cdf} shows exits among positive-threshold
+unassigned edges. Online Resource 3 also gives the negative- and
+zero-threshold counts.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.85\textwidth]{figures/Fig2.pdf}
+\caption{Percentage of positive-threshold unassigned edges
+certified by each logical pixel-pair count with a checkpoint
+every 256 pairs (Sect.~\ref{sec:protocol}). The panels show 32,
+64, 128 and 256 patches per bank in reading order. Curves pool
+edges over cases. Trevi is solid blue, Notre Dame dashed orange,
+Half Dome dash-dotted green and HPatches dotted purple. The
+final step includes checks completed at 4096 pairs}
+\label{fig:exit-cdf}
+\end{figure*}
+
+Let \(s_{ij}=C_{ij}-\tau_{ij}\) denote the dual slack. At \(n=128\)
+in the three Photo Tourism scenes, all observed positive-threshold
+tight edges used the full patch. For \(s_{ij}/C_{ij}>3/4\) and
+\(\tau_{ij}>0\), the scene means were 729--758 pairs. The exit also
+depends on the spatial order of residuals. Even a tight edge can
+finish before the end if the reached checkpoint leaves only zero
+residuals. These edge summaries describe work within the archived
+cases.
+
+The two edge-level examples in Online Resource 8 show early
+exits on cross-edges and how a globally optimal SSE assignment
+can pair different source point IDs.
+
+\paragraph{Verification with a supplied witness.}\label{sec:latency}
+
+Across \(n=64,128,256\) and both sockets, mean verification time
+decreased by \DMVerifySavings\%, or \DMVerifyAbsolute{} ms
+(Table~\ref{tab:verify}). At \(n=32\), mean savings were
+\DMVerifySmall{} ms. Among all 1,536 real-data case--socket pairs,
+\DMVerifySlowerCases{} had higher verifier medians with DualMatch,
+all at \(n=32\) or \(64\).
+
+\begin{table}[tb]
+\caption{Verification only on archived patches (Sect.~\ref{sec:protocol}).
+Gains span sizes 64, 128 and 256 on both sockets. Times are
+means of case medians at \(n=128\) on CPU 3. \(\Delta\) subtracts
+Optimized Full SSE from the 256-pair verifier before rounding}
+\label{tab:verify}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+& \shortstack{Gain\\(\%)} & \shortstack{Full\\(ms)} &
+  \shortstack{DualMatch\\(ms)} & \shortstack{\(\Delta\)\\(ms)}\\
+\midrule
+\DMVerifyRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\paragraph{Verification with dense production.}\label{sec:total}
+
+With production included, mean latency decreased by \DMTotalSavings\%
+or \DMTotalAbsolute{} ms at \(n=64,128,256\) (Table~\ref{tab:total}).
+At \(n=32\) the mean saving was \DMTotalSmall{} ms. In the larger
+size groups, production made up \DMFullProducerShare\% of total
+Optimized Full SSE time and \DMThresholdProducerShare\% of total
+DualMatch time. Online Resource 8 plots both scopes by size on CPU 3. \DMTotalSlowerCases{} of the 1,536
+real case--socket pairs had higher total medians with DualMatch,
+all at \(n=32\) or \(64\).
+
+\begin{table}[tb]
+\caption{Archived timing including dense production and verification.
+Gains span sizes 64, 128 and 256 on both sockets. Times use
+the same size, socket and subtraction as Table~\ref{tab:verify}}
+\label{tab:total}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+& \shortstack{Gain\\(\%)} & \shortstack{Full\\(ms)} &
+  \shortstack{DualMatch\\(ms)} & \shortstack{\(\Delta\)\\(ms)}\\
+\midrule
+\DMTotalRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+Per-size P95 over cases and calls fell in the HPatches aggregate
+and in each fixed Photo Tourism scene on both sockets. Three
+HPatches sequence-level tails rose on CPU 3. At \(n=64\), the
+verification call P95 for \texttt{i\_ajuntament} rose from 1.222 to
+1.225 ms, and the total call P95 for \texttt{i\_londonbridge} rose from
+4.433 to 4.468 ms. At \(n=32\), the total case P95 for
+\texttt{i\_ajuntament} rose from 1.726 to 1.735 ms. Online Resources
+4 and 5 report stratum summaries and individual case medians.
+
+\subsection{Tied fixtures and checkpoint sensitivity}\label{sec:ties}
+
+Table~\ref{tab:ties} reports the archived full-read stress cases.
+The near-equal fixture has cost 4096 on assigned edges and 4098
+elsewhere. The all-tied fixture has cost 4096 on all edges. Fixed
+prefixes read every pair in both and incur extra block reductions. On the zero-threshold fixture, both methods skip the same
+unassigned edges and total time differs by less than 0.75\% in
+either direction. The repeated-texture fixture mixes short and full
+reads, with one quarter of edges read in full at \(n=128\).
+
+\begin{table}[tb]
+\caption{Archived full-read fixtures. Counts and maximum increases
+compare paired case medians for the 256-pair verifier against
+Optimized Full SSE over eight size--socket pairs per fixture}
+\label{tab:ties}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular*}{\columnwidth}{@{}l@{\extracolsep{\fill}}rrrr@{}}
+\toprule
+& \multicolumn{2}{c}{Verification only} & \multicolumn{2}{c}{With production}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Fixture & Slower & Max (\%) & Slower & Max (\%)\\
+\midrule
+\DMTieRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+The grouped verifier screened every positive unassigned edge in
+the constant-offset near-equal and all-tied fixtures. In the
+balanced positive all-tied fixture, opposing pixel residuals
+cancel within each tile. The bound is zero and all positive
+edges still need full reads. Including production, this case
+was slower than Full AVX2 in six of eight comparisons, with a
+maximum increase of 7.72\%. The zero-tie fixture needs no
+unassigned pairwise pixel reads, but the grouped verifier still
+prepares the summaries. Online Resources 8 and 9 report the
+fixture definitions and corresponding timing and work results.
+
+P1 used a fixed subset of 40 P0 real cases on CPU 3, with one
+case per size from four HPatches sequences and two per size
+from each Photo Tourism scene. Eight repeats per interval
+balanced timing order. The scalar first crossing rounded up to a
+checkpoint matched the recorded block trace on each eligible edge.
+With an interval of 512 pairs, DualMatch read \DMCheckpointExtraReads\%
+more pairs and made \DMCheckpointFewerReductions\% fewer block
+reductions than 256. Mean verification time decreased by
+\DMCheckpointTime{} ms (\DMCheckpointSavings\%), with the lowest case
+median among the four intervals in \DMCheckpointWins{} of 40
+cases. This sensitivity test reuses data on one CPU and the
+frozen main comparison retains 256 pairs. Online Resources 6--8
+give the stratum, case and pooled results.
+
+In the first HPatches experiment, using the historical same-block
+baseline, mean production-inclusive latency fell from 6.384 to
+5.391 ms (15.5\%). A separate frozen follow-up with the same-block
+control is reported in Online Resources 1 and 2. The historical
+and optimized latency estimates have distinct baselines.
+In the first experiment, block projection with \(4\times4\) block
+sums and row guessing with \(8\times8\) bounds each fell back to
+dense production in 99.92\% of calls. Both retained the failed
+attempts in total timing. Mean times were 11.638 ms and 8.163 ms
+respectively, versus 5.391 ms using dense production with the same
+checker. Online Resource 8 reports the historical size breakdown
+and earlier search variants.
+
+\section{Discussion and conclusion}\label{sec:conclusion}
+
+DualMatch checks a supplied witness against the patch bytes.
+Its speed depends on whether saved exact comparisons pay for
+summary preparation and reductions. Balanced all-tied inputs
+kept the full reads and added screening overhead. The matrix
+reuse path averaged 2.953 ms including production by treating
+the producer's entries as trusted.
+
+Against the prespecified fixed 256-pair control, the mean latency
+reduction was 14.9\% with dense production and 2.5\% including
+patch extraction and coordinate return from decoded images.
+Extraction dominated workflow time. The evidence covers one
+host and closed assignments on fixed grayscale patch banks.
+The disparity results expose limits in candidate coverage and
+geometric agreement under SSE. Transfer to other hardware,
+costs and deployed correspondence systems remains open.
+
+\section*{Statements and Declarations}
+
+\textbf{Funding.} No external funding.
+
+\textbf{Data availability.} The input patches are available
+from HPatches \cite{hpatchesRelease} and the Winder--Brown
+archive \cite{winderBrownPatches}. Middlebury \cite{middlebury2006}
+provides the rectified images and disparities. Online Resources
+1--7 and 9 give group and case-level evidence. The companion
+repository holds case identifiers, hashes and the measurement
+index.
+
+\textbf{Code availability.} The
+\href{https://github.com/shuchang1/dualmatch-sivp}{restricted companion
+repository} contains the checker, producers, configurations and
+reproduction instructions. Contact the corresponding author for
+access.
+
+\textbf{Supplementary information.} Online Resource 1 gives
+same-block timings by scene, size and CPU. Online Resource 2
+gives the corresponding HPatches sequence pairs. Online Resource 3
+counts edges by exit position. Online Resource 4 summarizes
+optimized timings, intervals and tails. Online Resource 5 gives
+case medians. Online Resource 6 summarizes checkpoint results
+and Online Resource 7 gives checkpoint timings and work by case.
+Online Resource 8 covers proofs, protocols, controls and figures.
+Online Resource 9 gives stereo and fixture case medians, work
+counts and disparity diagnostics.\label{manuscript:end}
+
+\bibliography{main}
+
+\end{document}
