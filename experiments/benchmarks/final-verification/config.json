@@ -1,0 +1,27 @@
+{
+  "development_sizes": [32, 64, 128],
+  "development_seeds": [617, 619],
+  "cpus": [3, 14],
+  "order_seed": 20261122,
+  "cycles": 8,
+  "bootstrap_seed": 916341,
+  "bootstrap_draws": 10000,
+  "load_limit": 0.05,
+  "source": "https://vision.middlebury.edu/stereo/data/scenes2006/ThirdSize/zip-2views/ALL-2views.zip",
+  "source_sha256": "d09a8f6a63cd85a0baf7df48353087f447d3b1a4b40824d95cbd043ac555e665",
+  "confirmation_sizes": [32, 64, 128],
+  "band_seeds": [1019, 1021, 1031],
+  "families": {
+    "Aloe": ["Aloe"],
+    "Baby": ["Baby1", "Baby2", "Baby3"],
+    "Bowling": ["Bowling1", "Bowling2"],
+    "Cloth": ["Cloth1", "Cloth2", "Cloth3", "Cloth4"],
+    "Flowerpots": ["Flowerpots"],
+    "Lampshade": ["Lampshade1", "Lampshade2"],
+    "Midd": ["Midd1", "Midd2"],
+    "Monopoly": ["Monopoly"],
+    "Plastic": ["Plastic"],
+    "Rocks": ["Rocks1", "Rocks2"],
+    "Wood": ["Wood1", "Wood2"]
+  }
+}

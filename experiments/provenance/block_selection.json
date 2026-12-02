@@ -1,0 +1,87 @@
+{
+  "frozen_at": "2026-11-19T18:57:03.805559+08:00",
+  "primary_block_pixels": 256,
+  "selected_block_pixels": 256,
+  "rule": "Keep 256 primary. Add the fastest development block only if at least 2% and 0.02 ms faster than threshold-256 and P95 at most 105% of threshold-256. Otherwise retain 256 alone.",
+  "fastest_development_block": 256,
+  "relative_and_absolute_guard": false,
+  "tail_guard": true,
+  "development_case_manifest_sha256": "d5fa6cc1b2d67f17c956626622c444b998ba83f904c6c44a16d76d687b0cf057",
+  "development_timings_sha256": "30e283a2e4a994305d3d0c1dcd04d2599675ef229ede066033b9ca5272e0e670",
+  "development_table": [
+    {
+      "block": 64,
+      "mode": "full",
+      "samples": 576,
+      "mean_ms": 10.92359009375,
+      "p95_ms": 33.8560855
+    },
+    {
+      "block": 64,
+      "mode": "threshold",
+      "samples": 576,
+      "mean_ms": 4.771389897569445,
+      "p95_ms": 15.04413225
+    },
+    {
+      "block": 128,
+      "mode": "full",
+      "samples": 576,
+      "mean_ms": 7.819592772569446,
+      "p95_ms": 24.123758
+    },
+    {
+      "block": 128,
+      "mode": "threshold",
+      "samples": 576,
+      "mean_ms": 3.6569596180555553,
+      "p95_ms": 11.4887965
+    },
+    {
+      "block": 256,
+      "mode": "full",
+      "samples": 576,
+      "mean_ms": 6.825312012152778,
+      "p95_ms": 20.869631
+    },
+    {
+      "block": 256,
+      "mode": "threshold",
+      "samples": 576,
+      "mean_ms": 3.236272869791667,
+      "p95_ms": 10.10173125
+    },
+    {
+      "block": 512,
+      "mode": "full",
+      "samples": 576,
+      "mean_ms": 6.5100062690972225,
+      "p95_ms": 20.021377
+    },
+    {
+      "block": 512,
+      "mode": "threshold",
+      "samples": 576,
+      "mean_ms": 3.248914203125,
+      "p95_ms": 10.175367000000001
+    }
+  ],
+  "code_sha256": {
+    "reports/dualmatch-certificate-supplement/protocol.json": "aee95d5f9f3dc18393d3433c2e8b1def2d0ea111823c19ec8d93f6f0ae390d4f",
+    "reports/dualmatch-certificate-supplement/common.py": "e7fdbcc6fa0cbb6c25bd7909899ead008edb2dd9bad8f8279a11ac1ad9f8294a",
+    "reports/dualmatch-certificate-supplement/prepare.py": "ce19fa28a51435ab44f2815359ba61c8f2ff41de3dc2208bc40c92e5bfd1daf6",
+    "reports/dualmatch-certificate-supplement/reference.cpp": "3bac3e4eb1cf51988c5db61310e44eb517059f726899c396ff51925a9f43f982",
+    "reports/dualmatch-certificate-supplement/audit.py": "cba43fdd5334d5f9caa6e40ab33be77383399022405c41cdaa653ca397b0a467",
+    "reports/dualmatch-certificate-supplement/run.py": "5ae12281d040f7a0ed936c4a5c1e7e827ec05804af06e4205b7f951ba65e10fe",
+    "research/DualMatch/matrix.py": "c3ba7a1216b46629129ccb0c92e6132fe1712bba49326a147e355b52cdc811c3",
+    "research/DualMatch/threshold.py": "6cd5daf9f4cc0e81cbeaf1951ed769049221d0451dc02eacd2a576ee6c0631b1",
+    "research/DualMatch/threshold.cpp": "4830ed00ca5c3d56f5116d1e6d79f502aa146346c33798c2e0fde8e7266a153e",
+    "code/DualMatch/dualmatch/costs.py": "e1755ea5534703550c2685f335f313e5df1d820dfc49a796d4fb214c1e04df3a",
+    "code/DualMatch/dualmatch/solver.py": "a674a7632240dc6050b29884a99cc147158704ecd7e822fce4eeff2a1d624c10",
+    "code/DualMatch/dualmatch/data.py": "9a8bc73ff6531d3544903e4117dd444388e8e4b2c022fb3cb9bb8fdc0775464c",
+    "reports/FREEZE_DualMatch.md": "ad3322191a37d40d5b09a20600a1a036e21635a0fa259a329812420cc860c3cc",
+    "reports/FREEZE_DualMatch.sha256": "880db956452b7cf6cff0bf4dd9cc8838e1bf38301dd14e439faf49dd6e2ebaa6",
+    "reports/PAPER_DRAFT_REVISED.md": "25cfef7d6de394bb92302403c0e69b8d93353029e4a4eceddca2d6a80bfda115",
+    "reports/REPRODUCE.md": "e900f9bbd776e61696ab559d321424fdc0ca5ea3b7b4382831e4d4b9f96f569f"
+  }
+}
