@@ -1,0 +1,14 @@
+{
+  "tag": "reproduction-v1",
+  "unpack_into": "experiments/",
+  "assets": [
+    {
+      "role": "reproduction-data",
+      "filename": "dualmatch-sivp-reproduction-data.zip",
+      "bytes": 3025342,
+      "sha256": "41ebff72e68b8824f944cf148c8191e3b1ad603eb91a9ca042c9cc87b2a1bd8f",
+      "entries": 30,
+      "url": "https://github.com/Hqa77880011/dualmatch-sivp/releases/download/reproduction-v1/dualmatch-sivp-reproduction-data.zip"
+    }
+  ]
+}
